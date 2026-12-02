@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Team Availability Tracker</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    body {
+      background-color: #f3f4f6;
+      margin: 0;
+      padding: 40px 20px;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      width: 100%;
+      max-width: 720px;
+      background: #ffffff;
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: 0 3px 14px rgba(0, 0, 0, 0.06);
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 1.4rem;
+      color: #111827;
+    }
+    .summary-pill {
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-weight: 600;
+      font-size: 0.85rem;
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+    .add-form {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .add-form input {
+      flex: 1;
+      padding: 10px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 0.9rem;
+    }
+    .add-form button {
+      padding: 10px 16px;
+      background-color: #2563eb;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .add-form button:hover {
+      background-color: #1d4ed8;
+    }
+    .member-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .member-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 18px;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .member-row.available {
+      background-color: #f0fdf4;
+      border-color: #bbf7d0;
+    }
+    .member-row.busy {
+      background-color: #fff7ed;
+      border-color: #fed7aa;
+    }
+    .member-info h3 {
+      margin: 0 0 3px;
+      font-size: 1rem;
+      color: #111827;
+    }
+    .member-info p {
+      margin: 0;
+      font-size: 0.85rem;
+      color: #6b7280;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .status-badge {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .status-badge.available {
+      background-color: #dcfce7;
+      color: #15803d;
+    }
+    .status-badge.busy {
+      background-color: #ffedd5;
+      color: #c2410c;
+    }
+
+    /* Toggle Switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 46px;
+      height: 26px;
+    }
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #cbd5e1;
+      border-radius: 26px;
+      transition: 0.2s;
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 20px;
+      width: 20px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+    input:checked + .slider {
+      background-color: #16a34a;
+    }
+    input:checked + .slider:before {
+      transform: translateX(20px);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Team Availability Tracker</h1>
+      <span id="availableCount" class="summary-pill">0 Available</span>
+    </div>
+
+    <!-- Optional: Add New Team Member -->
+    <form class="add-form" onsubmit="addMember(event)">
+      <input type="text" id="memberName" placeholder="Member Name" required />
+      <input type="text" id="memberRole" placeholder="Role (e.g., Backend Dev)" required />
+      <button type="submit">+ Add</button>
+    </form>
+
+    <div id="memberList" class="member-list">
+      <p>Loading team...</p>
+    </div>
+  </div>
+
+  <script>
+    async function loadTeam() {
+      const response = await fetch("/api/team");
+      const members = await response.json();
+      const list = document.getElementById("memberList");
+
+      const availableCount = members.filter((m) => m.is_available).length;
+      document.getElementById("availableCount").textContent =
+        `${availableCount} of ${members.length} Available`;
+
+      list.innerHTML = members
+        .map((member) => {
+          const stateClass = member.is_available ? "available" : "busy";
+          const statusLabel = member.is_available ? "● Available" : "● Busy";
+
+          return `
+            <div class="member-row ${stateClass}" id="row-${member.id}">
+              <div class="member-info">
+                <h3>${escapeHtml(member.name)}</h3>
+                <p>${escapeHtml(member.role)}</p>
+              </div>
+              <div class="controls">
+                <span class="status-badge ${stateClass}" id="badge-${member.id}">
+                  ${statusLabel}
+                </span>
+                <label class="switch">
+                  <input
+                    type="checkbox"
+                    ${member.is_available ? "checked" : ""}
+                    onchange="toggleMember(${member.id})"
+                  />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    async function toggleMember(memberId) {
+      const response = await fetch(`/api/team/${memberId}/toggle`, {
+        method: "POST"
+      });
+
+      if (response.ok) {
+        loadTeam();
+      }
+    }
+
+    async function addMember(event) {
+      event.preventDefault();
+      const nameInput = document.getElementById("memberName");
+      const roleInput = document.getElementById("memberRole");
+
+      const response = await fetch("/api/team", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: nameInput.value.trim(),
+          role: roleInput.value.trim()
+        })
+      });
+
+      if (response.ok) {
+        nameInput.value = "";
+        roleInput.value = "";
+        loadTeam();
+      }
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    loadTeam();
+  </script>
+</body>
+</html>
